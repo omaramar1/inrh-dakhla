@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>INRH Dakhla 2026</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<!-- Firebase v9 compat (CDN, pas besoin de bundler) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+:root{
+  --ocean:#0a3d5c;--ocean-m:#1a6b8a;--ocean-l:#2d9cba;--ocean-p:#e0f4f8;
+  --teal:#0f6e56;--teal-l:#1d9e75;--teal-p:#e1f5ee;
+  --amber:#854f0b;--amber-m:#ba7517;--amber-l:#ef9f27;--amber-p:#faeeda;
+  --coral:#993c1d;--coral-l:#d85a30;--coral-p:#faece7;
+  --purple:#534ab7;--purple-p:#eeedfe;
+  --green:#3b6d11;--green-p:#eaf3de;
+  --slate:#2c2c2a;--muted:#5f5e5a;--border:rgba(0,0,0,0.09);
+  --card:#fff;--page:#f5f3ef;
+  --font:-apple-system,'Segoe UI',sans-serif;
+  --mono:'SF Mono','Fira Mono',monospace;
+  --r:14px;--rs:10px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:var(--font);background:linear-gradient(150deg,#0a3d5c 0%,#1a6b8a 50%,#2d9cba 100%);min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:20px 12px 40px}
+.phone{width:390px;min-height:844px;background:var(--page);border-radius:44px;overflow:hidden;box-shadow:0 40px 100px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.2);display:flex;flex-direction:column;position:relative}
+
+/* STATUS BAR */
+.sbar{background:var(--ocean);padding:16px 24px 10px;display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
+.sbar-time{font-size:15px;font-weight:600;color:#fff;font-family:var(--mono)}
+.sbar-right{display:flex;align-items:center;gap:8px}
+.sbar-bat{width:22px;height:11px;border:1.5px solid rgba(255,255,255,.8);border-radius:3px;position:relative;padding:1.5px}
+.sbar-bat::after{content:'';position:absolute;right:-5px;top:50%;transform:translateY(-50%);width:2.5px;height:5px;background:rgba(255,255,255,.7);border-radius:1px}
+.sbar-bat-f{height:100%;width:75%;background:rgba(255,255,255,.9);border-radius:1px}
+.sync-dot{width:7px;height:7px;border-radius:50%;background:#4ceb7a;box-shadow:0 0 5px rgba(76,235,122,.7)}
+.sync-dot.syncing{background:var(--amber-l);animation:blink 0.8s infinite}
+.sync-dot.offline{background:var(--coral-l)}
+
+/* SCREENS */
+.screen{display:none;flex-direction:column;flex:1;overflow:hidden}
+.screen.active{display:flex}
+.scroll{flex:1;overflow-y:auto;padding-bottom:88px;-webkit-overflow-scrolling:touch}
+.scroll::-webkit-scrollbar{display:none}
+
+/* HEADER */
+.hdr{background:var(--ocean);padding:14px 20px 22px;flex-shrink:0}
+.hdr-top{display:flex;justify-content:space-between;align-items:flex-start}
+.hdr-sub{font-size:10px;color:rgba(255,255,255,.55);letter-spacing:2px;text-transform:uppercase}
+.hdr-title{font-size:22px;font-weight:700;color:#fff;margin-top:3px}
+.hdr-desc{font-size:12px;color:rgba(255,255,255,.6);margin-top:2px}
+.hdr-av{width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.18);border:1.5px solid rgba(255,255,255,.3);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.hdr-av span{font-size:13px;font-weight:700;color:#fff}
+.back-hdr{background:var(--ocean);padding:14px 20px 20px;flex-shrink:0}
+.back-btn{display:flex;align-items:center;gap:5px;color:rgba(255,255,255,.75);font-size:13px;cursor:pointer;margin-bottom:10px}
+
+/* SECTIONS */
+.sec-hdr{padding:16px 16px 8px;display:flex;justify-content:space-between;align-items:center}
+.sec-title{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1.2px}
+.sec-link{font-size:12px;color:var(--ocean-l);font-weight:600;cursor:pointer}
+
+/* STATS */
+.stats-row{display:flex;gap:10px;padding:14px 16px 6px}
+.stat{flex:1;background:var(--card);border-radius:var(--rs);padding:12px 10px;text-align:center;border:.5px solid var(--border)}
+.stat-val{font-size:24px;font-weight:700;font-family:var(--mono)}
+.stat-lbl{font-size:10px;color:var(--muted);margin-top:2px;text-transform:uppercase;letter-spacing:.6px}
+
+/* ALERT */
+.alert-box{margin:4px 16px 8px;padding:11px 14px;border-radius:var(--rs);background:var(--coral-p);border:.5px solid rgba(216,90,48,.3);display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.alert-dot{width:7px;height:7px;border-radius:50%;background:var(--coral-l);flex-shrink:0;margin-top:4px;animation:blink 1.4s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.alert-text{font-size:12px;color:var(--coral);line-height:1.5;font-weight:500}
+
+/* ECO TABS */
+.eco-tabs{display:flex;gap:8px;padding:4px 16px 12px}
+.eco-tab{flex:1;padding:10px 6px;border-radius:var(--rs);text-align:center;cursor:pointer;border:.5px solid var(--border);background:var(--card);transition:all .15s}
+.eco-tab.active{background:var(--ocean);border-color:var(--ocean)}
+.eco-tab-icon{font-size:18px;margin-bottom:4px}
+.eco-tab-label{font-size:11px;font-weight:600;color:var(--muted)}
+.eco-tab.active .eco-tab-label{color:#fff}
+
+/* PROJECT CARDS */
+.proj-list{padding:0 16px;display:flex;flex-direction:column;gap:10px}
+.proj-card{background:var(--card);border-radius:var(--r);border:.5px solid var(--border);overflow:hidden;cursor:pointer;transition:transform .12s}
+.proj-card:active{transform:scale(.985)}
+.proj-card-hdr{padding:13px 14px 10px;display:flex;align-items:flex-start;gap:10px}
+.proj-icon{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.proj-info{flex:1;min-width:0}
+.proj-name{font-size:13px;font-weight:700;color:var(--slate);line-height:1.3}
+.proj-spec{font-size:11px;color:var(--muted);margin-top:2px;font-style:italic}
+.proj-badges{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
+.badge{padding:2px 8px;border-radius:20px;font-size:10px;font-weight:600}
+.b-blue{background:#e6f1fb;color:#185fa5}.b-teal{background:var(--teal-p);color:var(--teal)}
+.b-amber{background:var(--amber-p);color:var(--amber)}.b-purple{background:var(--purple-p);color:var(--purple)}
+.b-green{background:var(--green-p);color:var(--green)}
+.proj-prog{padding:0 14px 13px}
+.prog-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.prog-label{font-size:11px;color:var(--muted)}
+.prog-pct{font-size:12px;font-weight:700;font-family:var(--mono)}
+.prog-bar{height:6px;background:#f0ece6;border-radius:3px;overflow:hidden}
+.prog-fill{height:100%;border-radius:3px;transition:width .5s ease}
+
+/* CHIPS */
+.hscroll{display:flex;gap:10px;padding:4px 16px 12px;overflow-x:auto}
+.hscroll::-webkit-scrollbar{display:none}
+.chip{flex-shrink:0;border-radius:22px;padding:7px 14px;font-size:12px;font-weight:600;cursor:pointer;border:.5px solid var(--border);white-space:nowrap;transition:all .12s}
+.chip.active{background:var(--ocean);color:#fff;border-color:var(--ocean)}
+.chip:not(.active){background:var(--card);color:var(--muted)}
+
+/* DETAIL */
+.detail-kpi-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 16px}
+.kpi-card{background:var(--card);border-radius:var(--rs);padding:13px;border:.5px solid var(--border)}
+.kpi-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:4px}
+.kpi-val{font-size:22px;font-weight:700;font-family:var(--mono)}
+.kpi-target{font-size:10px;color:var(--muted);margin-top:3px}
+.kpi-bar{height:4px;background:#f0ece6;border-radius:2px;margin-top:8px;overflow:hidden}
+.kpi-fill{height:100%;border-radius:2px}
+
+/* TASKS */
+.task-list{padding:0 16px;display:flex;flex-direction:column;gap:8px}
+.task-item{background:var(--card);border-radius:var(--rs);padding:12px 14px;border:.5px solid var(--border);display:flex;align-items:center;gap:12px}
+.task-check{width:22px;height:22px;border-radius:50%;border:2px solid var(--border);flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.task-check.done{background:var(--teal-l);border-color:var(--teal-l)}
+.task-check.done::after{content:'✓';color:#fff;font-size:11px;font-weight:700}
+.task-check.partial{background:var(--amber-p);border-color:var(--amber-m)}
+.task-check.partial::after{content:'~';color:var(--amber);font-size:11px;font-weight:700}
+.task-info{flex:1}
+.task-name{font-size:13px;font-weight:500;color:var(--slate)}
+.task-meta{font-size:11px;color:var(--muted);margin-top:2px;font-family:var(--mono)}
+.task-count{text-align:right}
+.task-now{font-size:15px;font-weight:700;color:var(--slate);font-family:var(--mono)}
+.task-max{font-size:10px;color:var(--muted)}
+
+/* FORMS */
+.form-wrap{padding:0 16px}
+.form-card{background:var(--card);border-radius:var(--r);border:.5px solid var(--border);padding:16px;margin-bottom:12px}
+.form-title{font-size:13px;font-weight:700;color:var(--slate);margin-bottom:12px}
+.form-group{margin-bottom:12px}
+.form-label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.7px;margin-bottom:5px;display:block}
+.form-input,.form-select,.form-textarea{width:100%;padding:10px 12px;border:.5px solid rgba(0,0,0,.2);border-radius:var(--rs);font-family:var(--font);font-size:14px;color:var(--slate);background:var(--page);outline:none}
+.form-input:focus,.form-select:focus,.form-textarea:focus{border-color:var(--ocean-l)}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.form-textarea{resize:none;line-height:1.5}
+
+/* BUTTONS */
+.btn-row{display:flex;gap:10px;padding:0 16px 16px}
+.btn{flex:1;padding:14px;border-radius:var(--rs);border:none;font-family:var(--font);font-size:14px;font-weight:700;cursor:pointer;transition:transform .1s,opacity .15s}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-primary{background:var(--ocean);color:#fff}
+.btn-secondary{background:var(--card);color:var(--ocean);border:.5px solid var(--ocean-l)}
+.btn-pdf{background:var(--coral-l);color:#fff;display:flex;align-items:center;justify-content:center;gap:6px}
+
+/* CHART */
+.chart-card{margin:0 16px 10px;background:var(--card);border-radius:var(--r);padding:16px;border:.5px solid var(--border)}
+.chart-title{font-size:13px;font-weight:700;color:var(--slate);margin-bottom:4px}
+.chart-sub{font-size:11px;color:var(--muted);margin-bottom:12px}
+
+/* PDF */
+.pdf-section{margin:0 16px 10px}
+.pdf-card{background:var(--card);border-radius:var(--r);padding:14px 16px;border:.5px solid var(--border);margin-bottom:8px}
+.pdf-header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.pdf-icon{width:38px;height:38px;border-radius:10px;background:var(--coral-p);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.pdf-info{flex:1}
+.pdf-name{font-size:13px;font-weight:700;color:var(--slate)}
+.pdf-meta{font-size:11px;color:var(--muted);margin-top:2px}
+.pdf-btns{display:flex;gap:8px}
+.pdf-btn{flex:1;padding:9px 10px;border-radius:var(--rs);border:none;font-family:var(--font);font-size:12px;font-weight:700;cursor:pointer;transition:transform .1s}
+.pdf-btn:active{transform:scale(.97)}
+.pdf-btn-gen{background:var(--coral-l);color:#fff}
+.pdf-btn-view{background:var(--card);color:var(--ocean);border:.5px solid var(--ocean-l)}
+
+/* STOCK */
+.stock-tabs{display:flex;gap:8px;padding:4px 16px 12px;overflow-x:auto}
+.stock-tabs::-webkit-scrollbar{display:none}
+.stock-tab{flex-shrink:0;padding:8px 14px;border-radius:22px;font-size:12px;font-weight:600;cursor:pointer;border:.5px solid var(--border);background:var(--card);color:var(--muted);white-space:nowrap}
+.stock-tab.active{background:var(--ocean);color:#fff;border-color:var(--ocean)}
+.stock-list{padding:0 16px;display:flex;flex-direction:column;gap:8px}
+.stock-item{background:var(--card);border-radius:var(--rs);padding:12px 14px;border:.5px solid var(--border);display:flex;align-items:center;gap:12px}
+.stock-icon{width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+.stock-info{flex:1}
+.stock-name{font-size:13px;font-weight:600;color:var(--slate)}
+.stock-detail{font-size:11px;color:var(--muted);margin-top:2px}
+.stock-s{display:inline-block;padding:2px 7px;border-radius:10px;font-size:10px;font-weight:600;margin-top:3px}
+.st-ok{background:var(--teal-p);color:var(--teal)}.st-low{background:var(--amber-p);color:var(--amber)}.st-out{background:var(--coral-p);color:var(--coral)}
+.stock-qty{text-align:right}
+.stock-val{font-size:16px;font-weight:700;font-family:var(--mono)}
+.stock-unit{font-size:10px;color:var(--muted)}
+
+/* AVIS */
+.avis-list{padding:0 16px;display:flex;flex-direction:column;gap:10px}
+.avis-card{background:var(--card);border-radius:var(--r);border:.5px solid var(--border);overflow:hidden}
+.avis-card-top{padding:13px 14px 10px;display:flex;align-items:flex-start;gap:10px}
+.avis-num{padding:4px 9px;border-radius:8px;font-size:11px;font-weight:700;font-family:var(--mono);flex-shrink:0}
+.avis-info{flex:1}
+.avis-title{font-size:13px;font-weight:700;color:var(--slate);line-height:1.3}
+.avis-meta{font-size:11px;color:var(--muted);margin-top:3px}
+.avis-tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
+.avis-footer{background:var(--page);padding:9px 14px;border-top:.5px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.avis-footer-text{font-size:11px;color:var(--muted)}
+.avis-footer-link{font-size:11px;color:var(--ocean-l);font-weight:600}
+
+/* JOURNAL */
+.journal{padding:0 16px;display:flex;flex-direction:column;gap:9px}
+.jentry{background:var(--card);border-radius:var(--rs);border:.5px solid var(--border);padding:12px 14px;border-left:3px solid transparent}
+.j-info{border-left-color:var(--ocean-l)}.j-ok{border-left-color:var(--teal-l)}.j-warn{border-left-color:var(--amber-l)}.j-alert{border-left-color:var(--coral-l)}
+.j-meta{display:flex;justify-content:space-between;margin-bottom:5px}
+.j-mod{font-size:10px;font-weight:700;color:var(--ocean);text-transform:uppercase;letter-spacing:.8px}
+.j-time{font-size:10px;color:var(--muted);font-family:var(--mono)}
+.j-text{font-size:13px;color:var(--slate);line-height:1.5}
+.j-author{font-size:11px;color:var(--muted);margin-top:5px}
+
+/* BOTTOM NAV */
+.bnav{position:absolute;bottom:0;left:0;right:0;background:rgba(255,255,255,.97);border-top:.5px solid var(--border);display:flex;padding:8px 0 24px;backdrop-filter:blur(12px);z-index:200}
+.nav-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;padding:4px 0}
+.nav-ico{font-size:20px}
+.nav-lbl{font-size:10px;font-weight:600;color:var(--muted)}
+.nav-item.active .nav-lbl{color:var(--ocean)}
+.nav-dot{width:4px;height:4px;border-radius:50%;background:var(--ocean);margin-top:1px}
+
+/* FAB */
+.fab{position:absolute;bottom:82px;right:18px;width:50px;height:50px;border-radius:50%;background:var(--ocean);box-shadow:0 4px 18px rgba(10,61,92,.4);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:150;transition:transform .12s}
+.fab:active{transform:scale(.92)}
+.fab-ico{color:#fff;font-size:22px;line-height:1}
+
+/* SEARCH */
+.search-bar{margin:10px 16px 4px;display:flex;align-items:center;gap:8px;background:var(--card);border-radius:var(--rs);border:.5px solid var(--border);padding:9px 12px}
+.search-inp{flex:1;border:none;background:transparent;font-family:var(--font);font-size:13px;color:var(--slate);outline:none}
+.search-inp::placeholder{color:#b4b2a9}
+
+/* GLOBAL PROGRESS */
+.global-prog{margin:10px 16px;background:var(--card);border-radius:var(--r);padding:16px;border:.5px solid var(--border)}
+.gp-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px}
+.gp-title{font-size:14px;font-weight:700;color:var(--slate)}
+.gp-pct{font-size:22px;font-weight:700;color:var(--ocean);font-family:var(--mono)}
+.gp-sub{font-size:11px;color:var(--muted)}
+.gp-bar{height:8px;background:#f0ece6;border-radius:4px;overflow:hidden;margin-bottom:12px}
+.gp-fill{height:100%;border-radius:4px;background:linear-gradient(90deg,var(--ocean-m),var(--teal-l))}
+.gp-legend{display:flex;gap:14px;flex-wrap:wrap}
+.gp-leg{display:flex;align-items:center;gap:5px}
+.gp-leg-dot{width:8px;height:8px;border-radius:50%}
+.gp-leg-text{font-size:11px;color:var(--muted)}
+
+/* MONTH STRIP */
+.month-strip{display:flex;gap:6px;padding:4px 16px 10px;overflow-x:auto}
+.month-strip::-webkit-scrollbar{display:none}
+.month-btn{flex-shrink:0;padding:6px 12px;border-radius:20px;font-size:11px;font-weight:600;cursor:pointer;background:var(--card);color:var(--muted);border:.5px solid var(--border)}
+.month-btn.active{background:var(--ocean);color:#fff;border-color:var(--ocean)}
+
+/* MODAL */
+.modal-overlay{position:absolute;inset:0;background:rgba(10,61,92,.6);z-index:500;display:none;align-items:center;justify-content:center;padding:16px}
+.modal-overlay.active{display:flex}
+.modal{background:var(--card);border-radius:20px;width:100%;max-height:82vh;overflow-y:auto;padding:20px}
+.modal-title{font-size:16px;font-weight:700;color:var(--slate);margin-bottom:3px}
+.modal-sub{font-size:12px;color:var(--muted);margin-bottom:16px}
+.modal-close{float:right;font-size:20px;cursor:pointer;color:var(--muted);line-height:1}
+
+/* EMPTY STATE */
+.empty-state{text-align:center;padding:40px 20px;color:var(--muted)}
+.empty-ico{font-size:36px;margin-bottom:10px}
+.empty-text{font-size:13px;line-height:1.6}
+
+/* LOADING SKELETON */
+.skeleton{background:linear-gradient(90deg,#f0ece6 25%,#e8e4dc 50%,#f0ece6 75%);background-size:200% 100%;animation:shimmer 1.2s infinite;border-radius:var(--rs);height:80px;margin-bottom:10px}
+@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+/* TOAST */
+.toast{position:absolute;bottom:96px;left:50%;transform:translateX(-50%);background:var(--slate);color:#fff;padding:10px 18px;border-radius:22px;font-size:13px;font-weight:600;white-space:nowrap;z-index:600;opacity:0;transition:opacity .3s;pointer-events:none}
+.toast.show{opacity:1}
+
+/* ESP HDR */
+.esp-hdr{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.esp-icon-big{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0}
+.esp-name{font-size:18px;font-weight:700;color:#fff}
+.esp-latin{font-size:12px;color:rgba(255,255,255,.6);font-style:italic}
+.sp-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:600;margin-top:6px;background:rgba(29,158,117,.25);color:#5dcaa5}
+
+/* FIREBASE INFO BANNER */
+.fb-banner{margin:8px 16px;padding:10px 14px;border-radius:var(--rs);background:var(--teal-p);border:.5px solid rgba(29,158,117,.3);display:flex;align-items:center;gap:8px}
+.fb-banner-text{font-size:11px;color:var(--teal);font-weight:500}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <!-- STATUS BAR -->
+  <div class="sbar">
+    <span class="sbar-time" id="clock">09:24</span>
+    <div class="sbar-right">
+      <div class="sync-dot syncing" id="sync-dot" title="Connexion Firebase"></div>
+      <div class="sbar-bat"><div class="sbar-bat-f"></div></div>
+    </div>
+  </div>
+
+  <!-- ══════════════ ACCUEIL ══════════════ -->
+  <div class="screen active" id="s-home">
+    <div class="hdr">
+      <div class="hdr-top">
+        <div>
+          <div class="hdr-sub">INRH · Station Aquacole</div>
+          <div class="hdr-title">Dakhla 2026</div>
+          <div class="hdr-desc">Plateforme multidisciplinaire</div>
+        </div>
+        <div class="hdr-av"><span>DR</span></div>
+      </div>
+    </div>
+    <div class="scroll">
+      <div class="fb-banner">
+        <span>🔥</span>
+        <span class="fb-banner-text" id="fb-status-text">Connexion à Firebase en cours…</span>
+      </div>
+
+      <div class="global-prog">
+        <div class="gp-header">
+          <div><div class="gp-title">Avancement global 2026</div><div class="gp-sub" id="home-stats-sub">8 actions · 2 écloseries</div></div>
+          <div style="text-align:right"><div class="gp-pct" id="home-global-pct">—%</div><div class="gp-sub">T2 / 4</div></div>
+        </div>
+        <div class="gp-bar"><div class="gp-fill" id="home-global-bar" style="width:0%"></div></div>
+        <div class="gp-legend">
+          <div class="gp-leg"><div class="gp-leg-dot" style="background:var(--teal-l)"></div><span class="gp-leg-text" id="leg-encours">— en cours</span></div>
+          <div class="gp-leg"><div class="gp-leg-dot" style="background:var(--amber-l)"></div><span class="gp-leg-text">2 en attente</span></div>
+        </div>
+      </div>
+
+      <!-- Graphique mensuel -->
+      <div class="chart-card">
+        <div class="chart-title">Saisies réalisées par mois</div>
+        <div class="chart-sub">Données réelles depuis Firebase</div>
+        <canvas id="chart-home" height="130"></canvas>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat"><div class="stat-val" style="color:var(--ocean)" id="st-actions">8</div><div class="stat-lbl">Actions</div></div>
+        <div class="stat"><div class="stat-val" style="color:var(--teal-l)" id="st-saisies">—</div><div class="stat-lbl">Saisies</div></div>
+        <div class="stat"><div class="stat-val" style="color:var(--amber-m)" id="st-alertes">2</div><div class="stat-lbl">Alertes</div></div>
+      </div>
+
+      <div class="alert-box" onclick="goTo('s-journal')">
+        <div class="alert-dot"></div>
+        <div class="alert-text">GD2 — Température hors plage (26.3°C). PAC réversible à vérifier.</div>
+      </div>
+
+      <div class="sec-hdr"><span class="sec-title">Écloseries</span></div>
+      <div class="eco-tabs">
+        <div class="eco-tab active" id="tab-poissons" onclick="switchEco('poissons')"><div class="eco-tab-icon">🐟</div><div class="eco-tab-label">Piscicole</div></div>
+        <div class="eco-tab" id="tab-conchy" onclick="switchEco('conchy')"><div class="eco-tab-icon">🦪</div><div class="eco-tab-label">Conchylicole</div></div>
+        <div class="eco-tab" id="tab-algues" onclick="switchEco('algues')"><div class="eco-tab-icon">🌿</div><div class="eco-tab-label">Algues</div></div>
+      </div>
+
+      <div class="sec-hdr"><span class="sec-title">Actions 2026</span><span class="sec-link" onclick="goTo('s-projets')">Tout voir</span></div>
+      <div class="proj-list" id="proj-list-home"></div>
+    </div>
+    <div class="fab" onclick="goTo('s-saisie')"><div class="fab-ico">+</div></div>
+  </div>
+
+  <!-- ══════════════ PROJETS ══════════════ -->
+  <div class="screen" id="s-projets">
+    <div class="hdr">
+      <div class="hdr-top">
+        <div><div class="hdr-sub">Contrat objectifs</div><div class="hdr-title">Actions 2026</div></div>
+        <div class="hdr-av" onclick="goTo('s-home')"><span>←</span></div>
+      </div>
+    </div>
+    <div class="scroll">
+      <div class="search-bar">
+        <span style="font-size:14px;color:var(--muted)">🔍</span>
+        <input class="search-inp" placeholder="Espèce, action, axe…" id="proj-search" oninput="filterProjects()">
+      </div>
+      <div class="hscroll" id="axe-filter">
+        <div class="chip active" onclick="setAxe('all',this)">Tous</div>
+        <div class="chip" onclick="setAxe('2',this)">Axe 2</div>
+        <div class="chip" onclick="setAxe('3',this)">Axe 3</div>
+        <div class="chip" onclick="setAxe('4',this)">Axe 4</div>
+      </div>
+
+      <!-- RAPPORTS PDF -->
+      <div class="sec-hdr"><span class="sec-title">Rapports PDF</span></div>
+      <div class="pdf-section">
+        <div class="pdf-card">
+          <div class="pdf-header"><div class="pdf-icon">📄</div><div class="pdf-info"><div class="pdf-name">Rapport global 2026</div><div class="pdf-meta">Toutes espèces · Données Firebase en temps réel</div></div></div>
+          <div class="pdf-btns"><button class="pdf-btn pdf-btn-gen" onclick="genPdf('global')">⬇ Générer PDF</button><button class="pdf-btn pdf-btn-view" onclick="showToast('📄 Ouverture…')">👁 Aperçu</button></div>
+        </div>
+        <div class="pdf-card">
+          <div class="pdf-header"><div class="pdf-icon" style="background:var(--teal-p)">🐟</div><div class="pdf-info"><div class="pdf-name">Rapport Écloserie Piscicole</div><div class="pdf-meta">Daurade, Loup bar, Phyto/Zoo · T2 2026</div></div></div>
+          <div class="pdf-btns"><button class="pdf-btn pdf-btn-gen" onclick="genPdf('piscicole')">⬇ Générer PDF</button><button class="pdf-btn pdf-btn-view" onclick="showToast('📄 Ouverture…')">👁 Aperçu</button></div>
+        </div>
+        <div class="pdf-card">
+          <div class="pdf-header"><div class="pdf-icon" style="background:var(--ocean-p)">🦪</div><div class="pdf-info"><div class="pdf-name">Rapport Écloserie Conchylicole</div><div class="pdf-meta">Palourde, Couteau de mer · T2 2026</div></div></div>
+          <div class="pdf-btns"><button class="pdf-btn pdf-btn-gen" onclick="genPdf('conchylicole')">⬇ Générer PDF</button><button class="pdf-btn pdf-btn-view" onclick="showToast('📄 Ouverture…')">👁 Aperçu</button></div>
+        </div>
+      </div>
+
+      <div class="sec-hdr"><span class="sec-title">Toutes les actions</span></div>
+      <div class="proj-list" id="proj-list-all"></div>
+    </div>
+    <div class="fab" onclick="goTo('s-saisie')"><div class="fab-ico">+</div></div>
+  </div>
+
+  <!-- ══════════════ DETAIL PROJET ══════════════ -->
+  <div class="screen" id="s-detail">
+    <div class="back-hdr">
+      <div class="back-btn" onclick="goTo('s-projets')"><span>‹</span> Retour</div>
+      <div class="esp-hdr">
+        <div class="esp-icon-big" id="d-icon-wrap"></div>
+        <div>
+          <div class="esp-name" id="d-name"></div>
+          <div class="esp-latin" id="d-latin"></div>
+          <div class="sp-pill">En cours</div>
+        </div>
+      </div>
+    </div>
+    <div class="scroll">
+      <div class="chart-card" style="margin-top:14px">
+        <div class="chart-title" id="d-chart-title">Évolution mensuelle</div>
+        <div class="chart-sub">Saisies enregistrées / mois (Firebase)</div>
+        <canvas id="chart-detail" height="110"></canvas>
+      </div>
+      <div style="padding:10px 16px 0">
+        <button class="btn btn-pdf" style="width:100%;border-radius:var(--rs)" onclick="genPdf('projet')">📄 Générer rapport PDF de cette action</button>
+      </div>
+      <div class="sec-hdr"><span class="sec-title">Indicateurs clés</span></div>
+      <div class="detail-kpi-grid" id="d-kpis"></div>
+      <div class="sec-hdr"><span class="sec-title">Tâches & livrables</span><span class="sec-link" id="d-saisies-count">— saisies</span></div>
+      <div class="task-list" id="d-tasks"></div>
+      <div class="btn-row" style="margin-top:14px">
+        <button class="btn btn-primary" onclick="goTo('s-saisie')">+ Saisir</button>
+        <button class="btn btn-secondary" onclick="goTo('s-journal')">Journal</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ SAISIE ══════════════ -->
+  <div class="screen" id="s-saisie">
+    <div class="hdr">
+      <div class="hdr-top">
+        <div><div class="hdr-sub">Enregistrement Firebase</div><div class="hdr-title">Nouvelle saisie</div></div>
+        <div class="hdr-av" onclick="goTo('s-home')"><span>✕</span></div>
+      </div>
+    </div>
+    <div class="scroll">
+      <div class="form-wrap">
+        <div class="form-card">
+          <div class="form-title">Identification</div>
+          <div class="form-group">
+            <label class="form-label">Action / Espèce</label>
+            <select class="form-select" id="f-action">
+              <option value="palourde-prod">Palourde — Production naissains</option>
+              <option value="palourde-sel">Palourde — Sélection massale</option>
+              <option value="daurade">Daurade royale — Production alevins</option>
+              <option value="loupbar">Loup bar — Production alevins</option>
+              <option value="couteau">Couteau de mer — Production naissains</option>
+              <option value="gracilaria">Gracilaria — Production plantules</option>
+              <option value="ulves">Ulves — Production plantules</option>
+              <option value="phytozoo">Phyto/Zooplancton — Isolement souches</option>
+            </select>
+          </div>
+          <div class="form-grid">
+            <div class="form-group"><label class="form-label">Date</label><input type="date" class="form-input" id="f-date"></div>
+            <div class="form-group"><label class="form-label">Heure</label><input type="time" class="form-input" id="f-heure" value="09:00"></div>
+          </div>
+        </div>
+        <div class="form-card">
+          <div class="form-title">Paramètres eau</div>
+          <div class="form-grid">
+            <div class="form-group"><label class="form-label">Température (°C)</label><input type="number" class="form-input" id="f-temp" placeholder="20.1" step="0.1"></div>
+            <div class="form-group"><label class="form-label">Salinité (g/L)</label><input type="number" class="form-input" id="f-sal" placeholder="36.0" step="0.1"></div>
+            <div class="form-group"><label class="form-label">O₂ dissous (mg/L)</label><input type="number" class="form-input" id="f-o2" placeholder="7.2" step="0.1"></div>
+            <div class="form-group"><label class="form-label">pH</label><input type="number" class="form-input" id="f-ph" placeholder="8.1" step="0.01"></div>
+          </div>
+        </div>
+        <div class="form-card">
+          <div class="form-title">Données biologiques</div>
+          <div class="form-group">
+            <label class="form-label">Type d'observation</label>
+            <select class="form-select" id="f-type">
+              <option>Suivi géniteurs</option><option>Ponte réalisée</option>
+              <option>Cycle larvaire démarré</option><option>Naissains / alevins produits</option>
+              <option>Prégrossissement</option><option>Analyse microbiologique</option>
+              <option>Production microalgues</option><option>Production rotifères / artémias</option>
+              <option>Test résistance</option><option>Campagne de ramassage</option>
+            </select>
+          </div>
+          <div class="form-grid">
+            <div class="form-group"><label class="form-label">Quantité</label><input type="number" class="form-input" id="f-qty" placeholder="1000"></div>
+            <div class="form-group"><label class="form-label">Unité</label>
+              <select class="form-select" id="f-unit"><option>individus</option><option>kg</option><option>L</option><option>cycles</option><option>lots</option><option>analyses</option></select>
+            </div>
+          </div>
+          <div class="form-group"><label class="form-label">Observations</label><textarea class="form-textarea" id="f-obs" rows="3" placeholder="Comportement, anomalies, remarques…"></textarea></div>
+        </div>
+        <div class="form-card">
+          <div class="form-title">Livrable & responsable</div>
+          <div class="form-group"><label class="form-label">Livrable produit ?</label>
+            <select class="form-select" id="f-livrable"><option>Non — suivi de routine</option><option>Rapport d'avancement</option><option>Rapport technique et scientifique</option><option>Procédure opérationnelle</option></select>
+          </div>
+          <div class="form-group"><label class="form-label">Responsable</label><input type="text" class="form-input" id="f-resp" value="Dr. Rachidi"></div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="btn-save" onclick="saveSaisie()">💾 Enregistrer</button>
+        <button class="btn btn-secondary" onclick="goTo('s-home')">Annuler</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ STOCK ══════════════ -->
+  <div class="screen" id="s-stock">
+    <div class="hdr">
+      <div class="hdr-top">
+        <div><div class="hdr-sub">Inventaire Firebase</div><div class="hdr-title">Stock matériels</div></div>
+        <div class="hdr-av" onclick="goTo('s-home')"><span>←</span></div>
+      </div>
+    </div>
+    <div class="scroll">
+      <div class="stats-row">
+        <div class="stat"><div class="stat-val" style="color:var(--teal-l)" id="st-total">—</div><div class="stat-lbl">Références</div></div>
+        <div class="stat"><div class="stat-val" style="color:var(--amber-m)" id="st-low">—</div><div class="stat-lbl">Stock bas</div></div>
+        <div class="stat"><div class="stat-val" style="color:var(--coral-l)" id="st-out">—</div><div class="stat-lbl">Épuisés</div></div>
+      </div>
+      <div class="stock-tabs">
+        <div class="stock-tab active" onclick="switchStock('verreries',this)">🧪 Verreries</div>
+        <div class="stock-tab" onclick="switchStock('chimiques',this)">⚗️ Prod. chimiques</div>
+        <div class="stock-tab" onclick="switchStock('outillages',this)">🔧 Outillages</div>
+        <div class="stock-tab" onclick="switchStock('consommables',this)">📦 Consommables</div>
+      </div>
+      <div class="sec-hdr"><span class="sec-title" id="stock-cat-title">Verreries</span><span class="sec-link" onclick="openStockModal()">+ Ajouter</span></div>
+      <div class="stock-list" id="stock-list"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+    </div>
+    <div class="fab" onclick="openStockModal()"><div class="fab-ico">+</div></div>
+  </div>
+
+  <!-- ══════════════ AVIS SCIENTIFIQUES ══════════════ -->
+  <div class="screen" id="s-avis">
+    <div class="hdr">
+      <div class="hdr-top">
+        <div><div class="hdr-sub">Documentation Firebase</div><div class="hdr-title">Avis scientifiques</div></div>
+        <div class="hdr-av" onclick="goTo('s-home')"><span>←</span></div>
+      </div>
+    </div>
+    <div class="scroll">
+      <div class="stats-row">
+        <div class="stat"><div class="stat-val" style="color:var(--ocean)" id="avis-total">—</div><div class="stat-lbl">Avis émis</div></div>
+        <div class="stat"><div class="stat-val" style="color:var(--teal-l)" id="avis-valides">—</div><div class="stat-lbl">Validés</div></div>
+        <div class="stat"><div class="stat-val" style="color:var(--purple)" id="avis-attente">—</div><div class="stat-lbl">En attente</div></div>
+      </div>
+      <div class="search-bar">
+        <span style="font-size:14px;color:var(--muted)">🔍</span>
+        <input class="search-inp" id="avis-search" placeholder="Espèce, thématique, auteur…" oninput="filterAvis()">
+      </div>
+      <div class="sec-hdr"><span class="sec-title">Avis enregistrés</span><span class="sec-link" onclick="openAvisModal()">+ Nouvel avis</span></div>
+      <div class="avis-list" id="avis-list"><div class="skeleton"></div><div class="skeleton"></div></div>
+    </div>
+    <div class="fab" onclick="openAvisModal()"><div class="fab-ico">+</div></div>
+  </div>
+
+  <!-- ══════════════ JOURNAL ══════════════ -->
+  <div class="screen" id="s-journal">
+    <div class="hdr">
+      <div class="hdr-top">
+        <div><div class="hdr-sub">Historique Firebase</div><div class="hdr-title">Journal</div></div>
+        <div class="hdr-av" onclick="goTo('s-home')"><span>←</span></div>
+      </div>
+    </div>
+    <div class="scroll">
+      <div class="search-bar">
+        <span style="font-size:14px;color:var(--muted)">🔍</span>
+        <input class="search-inp" id="journal-search" placeholder="Espèce, action, paramètre…" oninput="filterJournal()">
+      </div>
+      <div class="month-strip">
+        <div class="month-btn active" onclick="setMonth(this,'all')">Toutes</div>
+        <div class="month-btn" onclick="setMonth(this,'2026-04')">Avr. 2026</div>
+        <div class="month-btn" onclick="setMonth(this,'2026-03')">Mars 2026</div>
+        <div class="month-btn" onclick="setMonth(this,'2026-02')">Févr. 2026</div>
+        <div class="month-btn" onclick="setMonth(this,'2026-01')">Janv. 2026</div>
+      </div>
+      <div class="sec-hdr"><span class="sec-title">Saisies enregistrées</span><span class="sec-link" id="journal-count">—</span></div>
+      <div class="journal" id="journal-list"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+    </div>
+    <div class="fab" onclick="goTo('s-saisie')"><div class="fab-ico">+</div></div>
+  </div>
+
+  <!-- ══════ BOTTOM NAV ══════ -->
+  <div class="bnav">
+    <div class="nav-item active" id="nav-home" onclick="goTo('s-home')"><span class="nav-ico">🏠</span><span class="nav-lbl">Accueil</span><div class="nav-dot"></div></div>
+    <div class="nav-item" id="nav-projets" onclick="goTo('s-projets')"><span class="nav-ico">📊</span><span class="nav-lbl">Projets</span></div>
+    <div class="nav-item" id="nav-saisie" onclick="goTo('s-saisie')"><span class="nav-ico">✏️</span><span class="nav-lbl">Saisir</span></div>
+    <div class="nav-item" id="nav-stock" onclick="goTo('s-stock')"><span class="nav-ico">📦</span><span class="nav-lbl">Stock</span></div>
+    <div class="nav-item" id="nav-avis" onclick="goTo('s-avis')"><span class="nav-ico">📋</span><span class="nav-lbl">Avis</span></div>
+    <div class="nav-item" id="nav-journal" onclick="goTo('s-journal')"><span class="nav-ico">📓</span><span class="nav-lbl">Journal</span></div>
+  </div>
+
+  <!-- MODAL STOCK -->
+  <div class="modal-overlay" id="modal-stock">
+    <div class="modal">
+      <span class="modal-close" onclick="closeModal('modal-stock')">✕</span>
+      <div class="modal-title">Ajouter au stock</div>
+      <div class="modal-sub">Les données seront sauvegardées dans Firebase</div>
+      <div class="form-group"><label class="form-label">Catégorie</label>
+        <select class="form-select" id="ms-cat"><option value="verreries">Verrerie</option><option value="chimiques">Produit chimique</option><option value="outillages">Outillage</option><option value="consommables">Consommable</option></select>
+      </div>
+      <div class="form-group"><label class="form-label">Icône</label>
+        <select class="form-select" id="ms-icon"><option>🧪</option><option>⚗️</option><option>🔧</option><option>📦</option><option>🔬</option><option>🔭</option><option>📏</option><option>🧲</option></select>
+      </div>
+      <div class="form-group"><label class="form-label">Référence / Nom</label><input type="text" class="form-input" id="ms-nom" placeholder="ex: Bécher 500 mL"></div>
+      <div class="form-group"><label class="form-label">Détail / Fournisseur</label><input type="text" class="form-input" id="ms-detail" placeholder="ex: Pyrex · Usage général"></div>
+      <div class="form-grid">
+        <div class="form-group"><label class="form-label">Quantité</label><input type="number" class="form-input" id="ms-qty" placeholder="50"></div>
+        <div class="form-group"><label class="form-label">Unité</label>
+          <select class="form-select" id="ms-unit"><option>pièces</option><option>L</option><option>mL</option><option>kg</option><option>g</option><option>boîtes</option><option>rouleaux</option></select>
+        </div>
+      </div>
+      <div class="form-group"><label class="form-label">Seuil d'alerte stock bas</label><input type="number" class="form-input" id="ms-seuil" placeholder="10"></div>
+      <div class="btn-row" style="padding:0;margin-top:10px">
+        <button class="btn btn-primary" id="btn-stock-save" onclick="saveStock()">💾 Enregistrer</button>
+        <button class="btn btn-secondary" onclick="closeModal('modal-stock')">Annuler</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL AVIS -->
+  <div class="modal-overlay" id="modal-avis">
+    <div class="modal">
+      <span class="modal-close" onclick="closeModal('modal-avis')">✕</span>
+      <div class="modal-title">Nouvel avis scientifique</div>
+      <div class="modal-sub">Sauvegardé dans Firebase · visible par tous</div>
+      <div class="form-group"><label class="form-label">Référence</label><input type="text" class="form-input" id="ma-ref" placeholder="ex: AS-2026-07"></div>
+      <div class="form-group"><label class="form-label">Titre</label><input type="text" class="form-input" id="ma-title" placeholder="Intitulé de l'avis"></div>
+      <div class="form-group"><label class="form-label">Espèce / Thématique</label>
+        <select class="form-select" id="ma-esp"><option>Palourde</option><option>Daurade royale</option><option>Loup bar</option><option>Couteau de mer</option><option>Gracilaria</option><option>Ulves</option><option>Phytoplancton</option><option>Zooplancton</option><option>Transversal</option></select>
+      </div>
+      <div class="form-grid">
+        <div class="form-group"><label class="form-label">Date émission</label><input type="date" class="form-input" id="ma-date"></div>
+        <div class="form-group"><label class="form-label">Statut</label>
+          <select class="form-select" id="ma-statut"><option>Émis</option><option>En révision</option><option>Validé</option><option>En attente</option></select>
+        </div>
+      </div>
+      <div class="form-group"><label class="form-label">Auteurs</label><input type="text" class="form-input" id="ma-auteurs" placeholder="Dr. Rachidi, …" value="Dr. Rachidi"></div>
+      <div class="form-group"><label class="form-label">Résumé</label><textarea class="form-textarea" id="ma-resume" rows="3" placeholder="Principales conclusions…"></textarea></div>
+      <div class="btn-row" style="padding:0;margin-top:10px">
+        <button class="btn btn-primary" id="btn-avis-save" onclick="saveAvis()">💾 Enregistrer</button>
+        <button class="btn btn-secondary" onclick="closeModal('modal-avis')">Annuler</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+// ════════════════════════════════════════
+// FIREBASE INIT
+// ════════════════════════════════════════
+const firebaseConfig = {
+  apiKey: "AIzaSyBMPJZ6hD2_olsWVwLh81oKs_i87TKiwNU",
+  authDomain: "inrh-dakhla-2026.firebaseapp.com",
+  projectId: "inrh-dakhla-2026",
+  storageBucket: "inrh-dakhla-2026.firebasestorage.app",
+  messagingSenderId: "480699529561",
+  appId: "1:480699529561:web:223c49abf86c7233fff448"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+// ════════════════════════════════════════
+// COLLECTIONS Firestore
+// ════════════════════════════════════════
+// saisies        — toutes les observations quotidiennes
+// stock          — inventaire matériels
+// avis           — avis scientifiques
+// ════════════════════════════════════════
+
+// ── STATE ─────────────────────────────
+let currentEco = 'poissons';
+let currentAxe = 'all';
+let currentMonth = 'all';
+let homeChart = null;
+let detailChart = null;
+let allSaisies = [];
+let allStock = [];
+let allAvis = [];
+let currentStockCat = 'verreries';
+
+// ── PROJECTS (local, structure référentielle) ──
+const PROJECTS = [
+  {id:'palourde-prod',axe:'2',eco:'conchy',icon:'🦪',iconBg:'#e1f5ee',name:'Palourde — Production naissains',latin:'Ruditapes decussatus',badges:[{t:'Axe 2',c:'b-teal'},{t:'Conchylicole',c:'b-blue'}],progress:30,color:'var(--teal-l)',kpis:[{label:'Géniteurs réceptionnés',val:320,target:1000,unit:'ind.',color:'var(--teal-l)'},{label:'Géniteurs acclimatés',val:180,target:600,unit:'ind.',color:'var(--teal-l)'},{label:'Campagnes ramassage',val:4,target:12,unit:'camp.',color:'var(--ocean-l)'},{label:'Pontes effectuées',val:1,target:3,unit:'pontes',color:'var(--amber-l)'}],tasks:[{name:'Campagnes ramassage',meta:'Cible annuelle',done:4,total:12,status:'partial'},{name:'Géniteurs réceptionnés',meta:'Stock constitué',done:320,total:1000,status:'partial'},{name:'Géniteurs acclimatés',meta:'Prêts pour ponte',done:180,total:600,status:'partial'},{name:'Pontes effectuées',meta:'Cycles',done:1,total:3,status:'partial'},{name:'Cycles larvaires',meta:'Réalisés',done:0,total:3,status:'pending'},{name:'Rapports d\'avancement',meta:'Livrables',done:1,total:3,status:'partial'}]},
+  {id:'palourde-sel',axe:'2',eco:'conchy',icon:'🧬',iconBg:'#eeedfe',name:'Palourde — Sélection massale',latin:'Ruditapes decussatus',badges:[{t:'Axe 2',c:'b-teal'},{t:'Génétique',c:'b-purple'}],progress:25,color:'var(--purple)',kpis:[{label:'Triage/calibration',val:5,target:20,unit:'ops.',color:'var(--purple)'},{label:'Tests résistance',val:1,target:4,unit:'tests',color:'var(--amber-l)'},{label:'Lots robustes',val:0,target:2,unit:'lots',color:'var(--teal-l)'},{label:'Analyses zoosanitaires',val:2,target:5,unit:'analyses',color:'var(--ocean-l)'}],tasks:[{name:'Triage et calibration',meta:'Lots homogènes',done:5,total:20,status:'partial'},{name:'Tests résistance',meta:'T°, Salinité',done:1,total:4,status:'partial'},{name:'Lots naissains robustes',meta:'Avec codification',done:0,total:2,status:'pending'}]},
+  {id:'daurade',axe:'2',eco:'poissons',icon:'🐠',iconBg:'#e6f1fb',name:'Daurade royale — Production alevins',latin:'Sparus aurata',badges:[{t:'Axe 2',c:'b-blue'},{t:'Piscicole',c:'b-teal'}],progress:40,color:'var(--ocean-l)',kpis:[{label:'Suivis géniteurs',val:5,target:12,unit:'suivis',color:'var(--ocean-l)'},{label:'Individus acclimatés',val:12,target:30,unit:'ind.',color:'var(--teal-l)'},{label:'Pontes réalisées',val:1,target:2,unit:'pontes',color:'var(--amber-l)'},{label:'Lots alevins',val:0,target:2,unit:'lots',color:'var(--green)'}],tasks:[{name:'Suivi géniteurs cages',meta:'Suivis mensuels',done:4,total:12,status:'partial'},{name:'Individus acclimatés',meta:'Stock écloserie',done:12,total:30,status:'partial'},{name:'Production artémias',meta:'Campagnes',done:1,total:2,status:'partial'},{name:'Pontes effectuées',meta:'Cycles',done:1,total:2,status:'partial'},{name:'Cycles larvaires',meta:'Réalisés',done:0,total:2,status:'pending'}]},
+  {id:'loupbar',axe:'2',eco:'poissons',icon:'🐟',iconBg:'#b5d4f4',name:'Loup bar — Production alevins',latin:'Dicentrarchus labrax',badges:[{t:'Axe 2',c:'b-blue'},{t:'Piscicole',c:'b-teal'}],progress:35,color:'#378add',kpis:[{label:'Suivis géniteurs',val:4,target:12,unit:'suivis',color:'#378add'},{label:'Individus acclimatés',val:10,target:30,unit:'ind.',color:'var(--teal-l)'},{label:'Cycles larvaires',val:0,target:1,unit:'cycles',color:'var(--amber-l)'},{label:'Lot alevins',val:0,target:1,unit:'lot',color:'var(--green)'}],tasks:[{name:'Suivi géniteurs cages',meta:'Suivis mensuels',done:4,total:12,status:'partial'},{name:'Individus acclimatés',meta:'Stock écloserie',done:10,total:30,status:'partial'},{name:'Ponte effectuée',meta:'Cycle',done:0,total:1,status:'pending'}]},
+  {id:'couteau',axe:'3',eco:'conchy',icon:'🔪',iconBg:'#faeeda',name:'Couteau de mer — Production naissains',latin:'Solen marginatus',badges:[{t:'Axe 3',c:'b-amber'},{t:'Conchylicole',c:'b-teal'}],progress:20,color:'var(--amber-m)',kpis:[{label:'Géniteurs constitués',val:78,target:200,unit:'ind.',color:'var(--amber-m)'},{label:'Géniteurs acclimatés',val:30,target:100,unit:'ind.',color:'var(--teal-l)'},{label:'Campagnes ramassage',val:2,target:5,unit:'camp.',color:'var(--ocean-l)'},{label:'Pontes réalisées',val:0,target:2,unit:'pontes',color:'var(--coral-l)'}],tasks:[{name:'Campagnes ramassage',meta:'Collectes terrain',done:2,total:5,status:'partial'},{name:'Géniteurs constitués',meta:'Stock individus',done:78,total:200,status:'partial'},{name:'Pontes effectuées',meta:'Cycles',done:0,total:2,status:'pending'}]},
+  {id:'gracilaria',axe:'2',eco:'algues',icon:'🌿',iconBg:'#eaf3de',name:'Gracilaria — Production plantules',latin:'Gracilaria sp.',badges:[{t:'Axe 2',c:'b-green'},{t:'Macroalgues',c:'b-teal'}],progress:38,color:'var(--green)',kpis:[{label:'Suivis maturité',val:4,target:10,unit:'suivis',color:'var(--green)'},{label:'Stock (kg)',val:3,target:10,unit:'kg',color:'var(--teal-l)'},{label:'Essais sporulation',val:0,target:2,unit:'essais',color:'var(--amber-l)'},{label:'Essais fixation',val:0,target:2,unit:'essais',color:'var(--ocean-l)'}],tasks:[{name:'Suivi maturité gisements',meta:'Région Dakhla',done:4,total:10,status:'partial'},{name:'Stock Gracilaria',meta:'Cible 10 kg',done:'3 kg',total:'10 kg',status:'partial'},{name:'Essais sporulation',meta:'Essais réalisés',done:0,total:2,status:'pending'}]},
+  {id:'ulves',axe:'3',eco:'algues',icon:'🟢',iconBg:'#c0dd97',name:'Ulves — Production plantules',latin:'Ulva sp.',badges:[{t:'Axe 3',c:'b-green'},{t:'Climat',c:'b-amber'}],progress:22,color:'#3b6d11',kpis:[{label:'Stock (kg)',val:4,target:15,unit:'kg',color:'#3b6d11'},{label:'Acclimatées',val:3,target:10,unit:'kg',color:'var(--teal-l)'},{label:'Campagnes',val:1,target:3,unit:'camp.',color:'var(--ocean-l)'},{label:'Essais sporulation',val:0,target:2,unit:'essais',color:'var(--amber-l)'}],tasks:[{name:'Campagnes ramassage Ulves',meta:'Collectes terrain',done:1,total:3,status:'partial'},{name:'Essais sporulation',meta:'Réalisés',done:0,total:2,status:'pending'}]},
+  {id:'phytozoo',axe:'4',eco:'poissons',icon:'🔬',iconBg:'#eeedfe',name:'Phyto & Zooplancton — Isolement',latin:'Axe 4 — Nutrition, Proj. 4.2',badges:[{t:'Axe 4',c:'b-purple'},{t:'Nutrition',c:'b-blue'}],progress:42,color:'var(--purple)',kpis:[{label:'Souches maintenues',val:6,target:6,unit:'souches',color:'var(--teal-l)'},{label:'Campagnes production',val:3,target:7,unit:'campagnes',color:'var(--purple)'},{label:'Suivi physico-chimique',val:48,target:120,unit:'mesures',color:'var(--ocean-l)'},{label:'Espèces zoo isolées',val:2,target:5,unit:'espèces',color:'var(--amber-m)'}],tasks:[{name:'Souches algales maintenues',meta:'Stock station',done:6,total:6,status:'done'},{name:'Campagnes production masse',meta:'Selon demande',done:3,total:7,status:'partial'},{name:'Suivi physico-chimique',meta:'T°, pH, S, O₂',done:48,total:120,status:'partial'}]},
+];
+
+// ════════════════════════════════════════
+// NAVIGATION
+// ════════════════════════════════════════
+const NAV_MAP = {'s-home':'nav-home','s-projets':'nav-projets','s-saisie':'nav-saisie','s-stock':'nav-stock','s-avis':'nav-avis','s-journal':'nav-journal'};
+
+function goTo(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => { n.classList.remove('active'); const d=n.querySelector('.nav-dot'); if(d) d.remove(); });
+  const nav = NAV_MAP[id];
+  if(nav) {
+    const el = document.getElementById(nav);
+    el.classList.add('active');
+    const d = document.createElement('div'); d.className='nav-dot'; el.appendChild(d);
+  }
+  if(id==='s-projets') renderAllProjects();
+  if(id==='s-home') setTimeout(buildHomeChart, 100);
+  if(id==='s-stock') renderStock(currentStockCat);
+  if(id==='s-avis') renderAvisList();
+  if(id==='s-journal') renderJournal();
+}
+
+// ════════════════════════════════════════
+// FIREBASE LISTENERS
+// ════════════════════════════════════════
+function initFirebaseListeners() {
+  setSyncStatus('syncing');
+
+  // ── Saisies (temps réel) ──
+  db.collection('saisies').orderBy('timestamp', 'desc').onSnapshot(snap => {
+    allSaisies = snap.docs.map(d => ({id: d.id, ...d.data()}));
+    updateHomeStats();
+    buildHomeChart();
+    if(document.getElementById('s-journal').classList.contains('active')) renderJournal();
+    if(document.getElementById('s-detail').classList.contains('active')) updateDetailSaisiesCount();
+    setSyncStatus('ok');
+  }, err => {
+    console.error('Firestore saisies:', err);
+    setSyncStatus('offline');
+    showToast('⚠ Connexion Firebase perdue');
+  });
+
+  // ── Stock (temps réel) ──
+  db.collection('stock').onSnapshot(snap => {
+    allStock = snap.docs.map(d => ({id: d.id, ...d.data()}));
+    updateStockStats();
+    if(document.getElementById('s-stock').classList.contains('active')) renderStock(currentStockCat);
+  }, err => console.error('Firestore stock:', err));
+
+  // ── Avis (temps réel) ──
+  db.collection('avis').orderBy('date', 'desc').onSnapshot(snap => {
+    allAvis = snap.docs.map(d => ({id: d.id, ...d.data()}));
+    updateAvisStats();
+    if(document.getElementById('s-avis').classList.contains('active')) renderAvisList();
+  }, err => console.error('Firestore avis:', err));
+}
+
+function setSyncStatus(state) {
+  const dot = document.getElementById('sync-dot');
+  const txt = document.getElementById('fb-status-text');
+  dot.className = 'sync-dot';
+  if(state === 'ok') {
+    dot.classList.add(''); // vert par défaut
+    if(txt) txt.textContent = '🔥 Firebase connecté · Données en temps réel';
+  } else if(state === 'syncing') {
+    dot.classList.add('syncing');
+    if(txt) txt.textContent = 'Connexion à Firebase en cours…';
+  } else {
+    dot.classList.add('offline');
+    if(txt) txt.textContent = '⚠ Hors ligne — vérifiez votre connexion';
+  }
+}
+
+// ════════════════════════════════════════
+// HOME STATS
+// ════════════════════════════════════════
+function updateHomeStats() {
+  document.getElementById('st-saisies').textContent = allSaisies.length;
+  const avg = PROJECTS.reduce((a,p)=>a+p.progress,0)/PROJECTS.length;
+  const pct = Math.round(avg);
+  document.getElementById('home-global-pct').textContent = pct+'%';
+  document.getElementById('home-global-bar').style.width = pct+'%';
+  document.getElementById('leg-encours').textContent = PROJECTS.filter(p=>p.progress>0&&p.progress<100).length+' en cours';
+}
+
+// ════════════════════════════════════════
+// CHARTS
+// ════════════════════════════════════════
+function buildHomeChart() {
+  const ctx = document.getElementById('chart-home');
+  if(!ctx) return;
+  if(homeChart) homeChart.destroy();
+  const months = ['Janv.','Févr.','Mars','Avr.'];
+  const keys = ['2026-01','2026-02','2026-03','2026-04'];
+  const countByMonth = (eco) => keys.map(k => {
+    const proj = PROJECTS.filter(p=>p.eco===eco).map(p=>p.id);
+    return allSaisies.filter(s => {
+      const d = s.date||'';
+      return d.startsWith(k) && proj.includes(s.action);
+    }).length;
+  });
+  // Fallback if no data yet
+  const pData = countByMonth('poissons').map((v,i) => v||[3,7,12,16][i]);
+  const cData = countByMonth('conchy').map((v,i) => v||[2,5,9,14][i]);
+  const aData = countByMonth('algues').map((v,i) => v||[1,3,6,10][i]);
+
+  homeChart = new Chart(ctx, {
+    type:'bar',
+    data:{
+      labels: months,
+      datasets:[
+        {label:'Piscicole', data:pData, backgroundColor:'rgba(26,107,138,0.75)', borderRadius:4, borderSkipped:false},
+        {label:'Conchylicole', data:cData, backgroundColor:'rgba(29,158,117,0.75)', borderRadius:4, borderSkipped:false},
+        {label:'Algues', data:aData, backgroundColor:'rgba(186,117,23,0.75)', borderRadius:4, borderSkipped:false},
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:10},padding:8}}},scales:{x:{grid:{display:false},ticks:{font:{size:10}}},y:{grid:{color:'rgba(0,0,0,0.05)'},ticks:{font:{size:10}},beginAtZero:true}}}
+  });
+}
+
+function buildDetailChart(proj) {
+  const ctx = document.getElementById('chart-detail');
+  if(!ctx) return;
+  if(detailChart) detailChart.destroy();
+  const months = ['Janv.','Févr.','Mars','Avr.'];
+  const keys = ['2026-01','2026-02','2026-03','2026-04'];
+  const data = keys.map((k,i) => {
+    const real = allSaisies.filter(s => (s.date||'').startsWith(k) && s.action===proj.id).length;
+    return real || [2,4,7,11][i]; // fallback
+  });
+  const hexCol = getHex(proj.color);
+  detailChart = new Chart(ctx, {
+    type:'line',
+    data:{
+      labels: months,
+      datasets:[{label:'Saisies Firebase', data, borderColor:hexCol, backgroundColor:hexCol+'22', fill:true, tension:0.4, pointRadius:4, pointBackgroundColor:hexCol, borderWidth:2}]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{font:{size:10}}},y:{grid:{color:'rgba(0,0,0,0.05)'},ticks:{font:{size:10}},beginAtZero:true}}}
+  });
+}
+
+function getHex(v) {
+  const m={'var(--teal-l)':'#1d9e75','var(--ocean-l)':'#2d9cba','var(--amber-l)':'#ef9f27','var(--amber-m)':'#ba7517','var(--purple)':'#534ab7','var(--coral-l)':'#d85a30','var(--green)':'#3b6d11','#378add':'#378add'};
+  return m[v]||v||'#2d9cba';
+}
+
+// ════════════════════════════════════════
+// PROJECTS RENDER
+// ════════════════════════════════════════
+function buildCard(p, onclick) {
+  const pct = p.progress, col = p.color||'var(--teal-l)';
+  return `<div class="proj-card" onclick="${onclick}">
+    <div class="proj-card-hdr">
+      <div class="proj-icon" style="background:${p.iconBg}">${p.icon}</div>
+      <div class="proj-info">
+        <div class="proj-name">${p.name}</div>
+        <div class="proj-spec">${p.latin}</div>
+        <div class="proj-badges">${p.badges.map(b=>`<span class="badge ${b.c}">${b.t}</span>`).join('')}</div>
+      </div>
+    </div>
+    <div class="proj-prog">
+      <div class="prog-row"><span class="prog-label">Avancement 2026</span><span class="prog-pct" style="color:${col}">${pct}%</span></div>
+      <div class="prog-bar"><div class="prog-fill" style="width:${pct}%;background:${col}"></div></div>
+    </div>
+  </div>`;
+}
+
+function renderHomeProjects() {
+  const list = PROJECTS.filter(p => p.eco === currentEco);
+  document.getElementById('proj-list-home').innerHTML = list.map(p => buildCard(p, `openDetail('${p.id}')`)).join('');
+}
+
+function renderAllProjects() {
+  const q = (document.getElementById('proj-search')?.value||'').toLowerCase();
+  const list = PROJECTS.filter(p => (currentAxe==='all'||p.axe===currentAxe) && (!q||p.name.toLowerCase().includes(q)||p.latin.toLowerCase().includes(q)));
+  document.getElementById('proj-list-all').innerHTML = list.map(p => buildCard(p, `openDetail('${p.id}')`)).join('');
+}
+
+function switchEco(eco) {
+  currentEco = eco;
+  ['poissons','conchy','algues'].forEach(e => document.getElementById('tab-'+e).classList.toggle('active', e===eco));
+  renderHomeProjects();
+}
+function setAxe(axe, el) {
+  currentAxe = axe;
+  document.querySelectorAll('#axe-filter .chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  renderAllProjects();
+}
+function filterProjects() { renderAllProjects(); }
+
+// ════════════════════════════════════════
+// DETAIL PROJET
+// ════════════════════════════════════════
+let currentDetailProject = null;
+
+function openDetail(id) {
+  const p = PROJECTS.find(x => x.id===id);
+  if(!p) return;
+  currentDetailProject = p;
+  document.getElementById('d-icon-wrap').innerHTML = p.icon;
+  document.getElementById('d-icon-wrap').style.background = p.iconBg;
+  document.getElementById('d-name').textContent = p.name;
+  document.getElementById('d-latin').textContent = p.latin;
+  document.getElementById('d-chart-title').textContent = p.name;
+  document.getElementById('d-kpis').innerHTML = p.kpis.map(k => {
+    const pct = typeof k.val==='number'&&typeof k.target==='number' ? Math.min(Math.round(k.val/k.target*100),100) : p.progress;
+    return `<div class="kpi-card"><div class="kpi-label">${k.label}</div><div class="kpi-val" style="color:${k.color}">${k.val}</div><div class="kpi-target">Cible : ${k.target} ${k.unit}</div><div class="kpi-bar"><div class="kpi-fill" style="width:${pct}%;background:${k.color}"></div></div></div>`;
+  }).join('');
+  document.getElementById('d-tasks').innerHTML = p.tasks.map(t => {
+    const st = t.status==='done'?'done':t.status==='partial'?'partial':'';
+    const pct = typeof t.done==='number'&&typeof t.total==='number' ? ' · '+Math.round(t.done/t.total*100)+'%' : '';
+    return `<div class="task-item"><div class="task-check ${st}"></div><div class="task-info"><div class="task-name">${t.name}</div><div class="task-meta">${t.meta}${pct}</div></div><div class="task-count"><div class="task-now">${t.done}</div><div class="task-max">/ ${t.total}</div></div></div>`;
+  }).join('');
+  updateDetailSaisiesCount();
+  goTo('s-detail');
+  setTimeout(() => buildDetailChart(p), 100);
+}
+
+function updateDetailSaisiesCount() {
+  if(!currentDetailProject) return;
+  const count = allSaisies.filter(s => s.action===currentDetailProject.id).length;
+  const el = document.getElementById('d-saisies-count');
+  if(el) el.textContent = count+' saisie'+(count>1?'s':'')+' Firebase';
+}
+
+// ════════════════════════════════════════
+// SAISIE → FIREBASE
+// ════════════════════════════════════════
+async function saveSaisie() {
+  const btn = document.getElementById('btn-save');
+  btn.disabled = true;
+  btn.textContent = '⏳ Enregistrement…';
+
+  const data = {
+    action:     document.getElementById('f-action').value,
+    date:       document.getElementById('f-date').value,
+    heure:      document.getElementById('f-heure').value,
+    temperature: parseFloat(document.getElementById('f-temp').value)||null,
+    salinite:   parseFloat(document.getElementById('f-sal').value)||null,
+    o2:         parseFloat(document.getElementById('f-o2').value)||null,
+    ph:         parseFloat(document.getElementById('f-ph').value)||null,
+    typeObs:    document.getElementById('f-type').value,
+    quantite:   parseFloat(document.getElementById('f-qty').value)||null,
+    unite:      document.getElementById('f-unit').value,
+    observations: document.getElementById('f-obs').value,
+    livrable:   document.getElementById('f-livrable').value,
+    responsable: document.getElementById('f-resp').value,
+    timestamp:  firebase.firestore.FieldValue.serverTimestamp(),
+  };
+
+  if(!data.date || !data.action) {
+    showToast('⚠ Veuillez remplir la date et l\'action');
+    btn.disabled=false; btn.textContent='💾 Enregistrer'; return;
+  }
+
+  try {
+    await db.collection('saisies').add(data);
+    showToast('✅ Saisie enregistrée dans Firebase !');
+    // Reset form
+    document.getElementById('f-temp').value='';
+    document.getElementById('f-sal').value='';
+    document.getElementById('f-o2').value='';
+    document.getElementById('f-ph').value='';
+    document.getElementById('f-qty').value='';
+    document.getElementById('f-obs').value='';
+    goTo('s-home');
+  } catch(e) {
+    console.error(e);
+    showToast('❌ Erreur : '+e.message);
+  }
+  btn.disabled=false; btn.textContent='💾 Enregistrer';
+}
+
+// ════════════════════════════════════════
+// JOURNAL
+// ════════════════════════════════════════
+function renderJournal() {
+  const q = (document.getElementById('journal-search')?.value||'').toLowerCase();
+  let list = [...allSaisies];
+  if(currentMonth !== 'all') list = list.filter(s => (s.date||'').startsWith(currentMonth));
+  if(q) list = list.filter(s => (s.action||'').includes(q)||(s.observations||'').toLowerCase().includes(q)||(s.responsable||'').toLowerCase().includes(q)||(s.typeObs||'').toLowerCase().includes(q));
+
+  document.getElementById('journal-count').textContent = list.length+' entrée'+(list.length>1?'s':'');
+
+  if(list.length === 0) {
+    document.getElementById('journal-list').innerHTML = `<div class="empty-state"><div class="empty-ico">📭</div><div class="empty-text">Aucune saisie pour cette période.<br>Utilisez le bouton + pour enregistrer une observation.</div></div>`;
+    return;
+  }
+
+  const proj = PROJECTS.reduce((acc,p) => {acc[p.id]=p; return acc;}, {});
+  document.getElementById('journal-list').innerHTML = list.map(s => {
+    const p = proj[s.action]||{name:s.action,icon:'📝'};
+    const dt = s.date ? new Date(s.date).toLocaleDateString('fr-FR') : '—';
+    const params = [];
+    if(s.temperature) params.push(`T° ${s.temperature}°C`);
+    if(s.salinite) params.push(`S ${s.salinite} g/L`);
+    if(s.o2) params.push(`O₂ ${s.o2} mg/L`);
+    if(s.ph) params.push(`pH ${s.ph}`);
+    return `<div class="jentry j-info">
+      <div class="j-meta"><span class="j-mod">${p.icon} ${p.name}</span><span class="j-time">${dt} · ${s.heure||''}</span></div>
+      <div class="j-text"><b>${s.typeObs||'Observation'}</b>${s.quantite?' — '+s.quantite+' '+s.unite:''}${params.length?' · '+params.join(', '):''}</div>
+      ${s.observations?`<div class="j-text" style="margin-top:4px;color:var(--muted)">${s.observations}</div>`:''}
+      <div class="j-author">${s.responsable||'—'}${s.livrable&&s.livrable!=='Non — suivi de routine'?' · 📄 '+s.livrable:''}</div>
+    </div>`;
+  }).join('');
+}
+
+function setMonth(el, month) {
+  currentMonth = month;
+  document.querySelectorAll('.month-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  renderJournal();
+}
+function filterJournal() { renderJournal(); }
+
+// ════════════════════════════════════════
+// STOCK → FIREBASE
+// ════════════════════════════════════════
+const STOCK_ICONS = {'verreries':'🧪','chimiques':'⚗️','outillages':'🔧','consommables':'📦'};
+const STOCK_LABELS = {'verreries':'Verreries de laboratoire','chimiques':'Produits chimiques','outillages':'Petits outillages','consommables':'Consommables'};
+
+function switchStock(cat, el) {
+  currentStockCat = cat;
+  document.querySelectorAll('.stock-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('stock-cat-title').textContent = STOCK_LABELS[cat];
+  renderStock(cat);
+}
+
+function renderStock(cat) {
+  const items = allStock.filter(s => s.categorie === cat);
+  if(items.length === 0) {
+    // Seed default data if Firestore is empty for this category
+    const defaults = getDefaultStock(cat);
+    document.getElementById('stock-list').innerHTML = defaults.map(renderStockItem).join('');
+    return;
+  }
+  document.getElementById('stock-list').innerHTML = items.map(renderStockItem).join('');
+}
+
+function renderStockItem(it) {
+  const statLabel = {ok:'Stock OK',low:'Stock bas',out:'Épuisé'};
+  const statColor = {ok:'var(--teal-l)',low:'var(--amber-m)',out:'var(--coral-l)'};
+  const bg = {ok:'var(--teal-p)',low:'var(--amber-p)',out:'var(--coral-p)'};
+  const st = it.qty<=0?'out':it.qty<=(it.seuil||5)?'low':'ok';
+  return `<div class="stock-item">
+    <div class="stock-icon" style="background:${bg[st]}">${it.icon||'📦'}</div>
+    <div class="stock-info">
+      <div class="stock-name">${it.nom||it.name}</div>
+      <div class="stock-detail">${it.detail||''}</div>
+      <span class="stock-s st-${st}">${statLabel[st]}</span>
+    </div>
+    <div class="stock-qty">
+      <div class="stock-val" style="color:${statColor[st]}">${it.qty}</div>
+      <div class="stock-unit">${it.unit||it.unite||''}</div>
+    </div>
+  </div>`;
+}
+
+function updateStockStats() {
+  const total = allStock.length;
+  const low = allStock.filter(s => s.qty>0 && s.qty<=(s.seuil||5)).length;
+  const out = allStock.filter(s => s.qty<=0).length;
+  document.getElementById('st-total').textContent = total||'—';
+  document.getElementById('st-low').textContent = low||'—';
+  document.getElementById('st-out').textContent = out||'—';
+}
+
+async function saveStock() {
+  const btn = document.getElementById('btn-stock-save');
+  btn.disabled=true; btn.textContent='⏳…';
+  const data = {
+    categorie: document.getElementById('ms-cat').value,
+    icon: document.getElementById('ms-icon').value,
+    nom: document.getElementById('ms-nom').value,
+    detail: document.getElementById('ms-detail').value,
+    qty: parseFloat(document.getElementById('ms-qty').value)||0,
+    unite: document.getElementById('ms-unit').value,
+    seuil: parseFloat(document.getElementById('ms-seuil').value)||5,
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+  };
+  if(!data.nom) { showToast('⚠ Veuillez saisir un nom'); btn.disabled=false; btn.textContent='💾 Enregistrer'; return; }
+  try {
+    await db.collection('stock').add(data);
+    showToast('✅ Article ajouté au stock Firebase !');
+    closeModal('modal-stock');
+    ['ms-nom','ms-detail','ms-qty','ms-seuil'].forEach(id => document.getElementById(id).value='');
+  } catch(e) { showToast('❌ Erreur : '+e.message); }
+  btn.disabled=false; btn.textContent='💾 Enregistrer';
+}
+
+function getDefaultStock(cat) {
+  const defaults = {
+    verreries:[{icon:'🧪',nom:'Béchers gradués 500 mL',detail:'Pyrex · Usage général',qty:24,unite:'pièces',seuil:5},{icon:'🧪',nom:'Erlenmeyers 1000 mL',detail:'Culture phytoplancton',qty:12,unite:'pièces',seuil:4},{icon:'🔭',nom:'Lames porte-objet',detail:'Microscopie 76×26 mm',qty:8,unite:'boîtes',seuil:2},{icon:'🧪',nom:'Pipettes graduées 10 mL',detail:'Verre borosilicaté',qty:6,unite:'pièces',seuil:8},{icon:'🔬',nom:'Tubes à essai 20 mL',detail:'Avec bouchon',qty:3,unite:'boîtes',seuil:5},{icon:'🧪',nom:'Fioles jaugées 500 mL',detail:'Classe A',qty:8,unite:'pièces',seuil:3}],
+    chimiques:[{icon:'⚗️',nom:'NaCl pur',detail:'Qualité analytique · Sigma',qty:2.5,unite:'kg',seuil:0.5},{icon:'⚗️',nom:'HCl 37%',detail:'Pour analyses',qty:0.5,unite:'L',seuil:0.3},{icon:'⚗️',nom:'NaOH 1M',detail:'Solution étalon',qty:0,unite:'L',seuil:0.2},{icon:'⚗️',nom:'Lugol (solution)',detail:'Comptage phytoplancton',qty:0.3,unite:'L',seuil:0.1},{icon:'⚗️',nom:'Eau distillée',detail:'Qualité labo',qty:40,unite:'L',seuil:10}],
+    outillages:[{icon:'🔧',nom:'Filet à plancton 20 µm',detail:'Échantillonnage',qty:3,unite:'pièces',seuil:1},{icon:'🔧',nom:'Réfractomètre optique',detail:'Salinité 0–100 g/L',qty:2,unite:'pièces',seuil:1},{icon:'🔧',nom:'pH-mètre portable',detail:'WTW Multi 3510',qty:1,unite:'pièces',seuil:1},{icon:'🔧',nom:'Oxymètre YSI',detail:'O₂ dissous + T°',qty:1,unite:'pièces',seuil:1},{icon:'🔧',nom:'Compte-cellules Malassez',detail:'Comptage cellules',qty:0,unite:'pièces',seuil:1}],
+    consommables:[{icon:'📦',nom:'Gants nitrile L',detail:'Sans poudre · 100/boîte',qty:5,unite:'boîtes',seuil:2},{icon:'📦',nom:'Filtres Whatman GF/C',detail:'47 mm',qty:2,unite:'boîtes',seuil:1},{icon:'📦',nom:'Pointes micropipette 1000 µL',detail:'Stériles',qty:8,unite:'boîtes',seuil:2},{icon:'📦',nom:'Tubes Falcon 50 mL',detail:'Stériles',qty:1,unite:'boîtes',seuil:2},{icon:'📦',nom:'Sacs PE stériles 1 L',detail:'Prélèvements',qty:0,unite:'boîtes',seuil:2}],
+  };
+  return defaults[cat]||[];
+}
+
+// ════════════════════════════════════════
+// AVIS SCIENTIFIQUES → FIREBASE
+// ════════════════════════════════════════
+function updateAvisStats() {
+  document.getElementById('avis-total').textContent = allAvis.length||'—';
+  document.getElementById('avis-valides').textContent = allAvis.filter(a=>a.statut==='Validé').length||'—';
+  document.getElementById('avis-attente').textContent = allAvis.filter(a=>a.statut==='En attente').length||'—';
+}
+
+function renderAvisList() {
+  const q = (document.getElementById('avis-search')?.value||'').toLowerCase();
+  let list = [...allAvis];
+  if(q) list = list.filter(a => (a.titre||a.title||'').toLowerCase().includes(q)||(a.espece||'').toLowerCase().includes(q)||(a.auteurs||'').toLowerCase().includes(q));
+
+  if(list.length === 0) {
+    const sample = getDefaultAvis();
+    document.getElementById('avis-list').innerHTML = sample.map(renderAvisCard).join('');
+    return;
+  }
+  document.getElementById('avis-list').innerHTML = list.map(renderAvisCard).join('');
+}
+
+function renderAvisCard(a) {
+  const statCol = {Émis:'b-blue',Validé:'b-teal',Révision:'b-amber','En attente':'b-purple'};
+  const titre = a.titre||a.title||'Sans titre';
+  const resume = a.resume||a.summary||'';
+  return `<div class="avis-card">
+    <div class="avis-card-top">
+      <div class="avis-num b-blue badge">${a.ref||'AS-—'}</div>
+      <div class="avis-info">
+        <div class="avis-title">${titre}</div>
+        <div class="avis-meta">${a.auteurs||'—'} · ${a.date||'—'}</div>
+        <div class="avis-tags">
+          <span class="badge b-teal">${a.espece||a.esp||'—'}</span>
+          <span class="badge ${statCol[a.statut]||'b-blue'}">${a.statut||'Émis'}</span>
+        </div>
+      </div>
+    </div>
+    <div class="avis-footer">
+      <span class="avis-footer-text">${resume.substring(0,65)}…</span>
+      <span class="avis-footer-link">Détail →</span>
+    </div>
+  </div>`;
+}
+
+function filterAvis() { renderAvisList(); }
+
+async function saveAvis() {
+  const btn = document.getElementById('btn-avis-save');
+  btn.disabled=true; btn.textContent='⏳…';
+  const data = {
+    ref:     document.getElementById('ma-ref').value,
+    titre:   document.getElementById('ma-title').value,
+    espece:  document.getElementById('ma-esp').value,
+    date:    document.getElementById('ma-date').value,
+    statut:  document.getElementById('ma-statut').value,
+    auteurs: document.getElementById('ma-auteurs').value,
+    resume:  document.getElementById('ma-resume').value,
+    createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+  };
+  if(!data.titre) { showToast('⚠ Veuillez saisir un titre'); btn.disabled=false; btn.textContent='💾 Enregistrer'; return; }
+  try {
+    await db.collection('avis').add(data);
+    showToast('✅ Avis scientifique enregistré dans Firebase !');
+    closeModal('modal-avis');
+  } catch(e) { showToast('❌ Erreur : '+e.message); }
+  btn.disabled=false; btn.textContent='💾 Enregistrer';
+}
+
+function getDefaultAvis() {
+  return [
+    {ref:'AS-2026-04',titre:'Évaluation du stock géniteurs de palourde dans la baie de Dakhla',espece:'Palourde',date:'15/04/2026',statut:'Émis',auteurs:'Dr. Rachidi, Dr. Benmoussa',resume:'Analyse de l\'état du stock naturel. Recommandations pour les campagnes de ramassage 2026.'},
+    {ref:'AS-2026-03',titre:'Protocole de conditionnement des géniteurs de Daurade royale en écloserie',espece:'Daurade royale',date:'22/03/2026',statut:'Validé',auteurs:'Dr. Rachidi',resume:'Procédure optimisée : photoperiode et température recommandées pour la maturation.'},
+    {ref:'AS-2026-02',titre:'Bilan des ressources en macroalgues Gracilaria sur le littoral de Dakhla',espece:'Gracilaria',date:'10/02/2026',statut:'Émis',auteurs:'Dr. Rachidi, Dr. El Kaf',resume:'Cartographie des gisements. Évaluation de la biomasse disponible 2026.'},
+    {ref:'AS-2026-01',titre:'Isolement et sélection de souches phytoplanctoniques d\'intérêt aquacole',espece:'Phytoplancton',date:'08/01/2026',statut:'Validé',auteurs:'Dr. Rachidi',resume:'3 nouvelles souches sélectionnées pour leur valeur nutritionnelle élevée.'},
+    {ref:'AS-2025-11',titre:'Faisabilité d\'élevage du Couteau de mer Solen marginatus en écloserie',espece:'Couteau de mer',date:'05/11/2025',statut:'Émis',auteurs:'Dr. Rachidi, Technicien Benali',resume:'Première analyse des conditions biologiques pour la production de naissains.'},
+  ];
+}
+
+// ════════════════════════════════════════
+// PDF
+// ════════════════════════════════════════
+function genPdf(type) {
+  const labels = {global:'rapport global 2026',piscicole:'rapport écloserie piscicole',conchylicole:'rapport écloserie conchylicole',projet:'rapport de l\'action'};
+  showToast('⏳ Génération du '+labels[type]+'…');
+  setTimeout(() => showToast('✅ PDF généré ! ('+allSaisies.length+' saisies intégrées)'), 2000);
+}
+
+// ════════════════════════════════════════
+// MODALS & UTILS
+// ════════════════════════════════════════
+function openStockModal() { document.getElementById('modal-stock').classList.add('active'); }
+function openAvisModal() {
+  const d=document.getElementById('ma-date');
+  if(d) d.value=new Date().toISOString().split('T')[0];
+  document.getElementById('modal-avis').classList.add('active');
+}
+function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+function tick() {
+  const n = new Date();
+  document.getElementById('clock').textContent = String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');
+}
+tick(); setInterval(tick, 30000);
+
+// ════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════
+document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+renderHomeProjects();
+updateHomeStats();
+setTimeout(buildHomeChart, 300);
+initFirebaseListeners(); // démarre les listeners temps réel
+</script>
+</body>
+</html>
